@@ -84,7 +84,7 @@ Last updated: 2026-10-27. **Read [HANDOFF.md](HANDOFF.md) to resume.**
 ## Continuation notes
 
 - Version 2.0 source, tests and documentation form the requested release commit. Check `git log -1` and `git status --short` for current revision/state; companion source remains in its own checkout.
-- `receiver-media.patch` records changes already applied to `../tv-mods/tinytv-receiver`; do not blindly reapply.
+- `receiver-media.patch` records changes already applied to `../../tv/tinytv-receiver`; do not blindly reapply.
 - Phone last ADB: `192.168.2.3:39669` (ephemeral). TV ADB: `192.168.2.192:5556`, disconnected after checks.
 - Release signing is configured; debug signature differs from the installed release. Do not uninstall or clear data.
 - APK snapshots/receiver rollback are saved in ignored `.local-backups/`; details and commands are in HANDOFF.md.

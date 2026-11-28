@@ -75,7 +75,7 @@ looper render to avoid Espresso waiting indefinitely on its focused cursor; app 
 
 ## Development and artifacts
 
-Workspace: `/home/tecix/Projects/tv-hack/phone-remote`.
+Workspace: `/home/tecix/Projects/tv-hack/remotes/phone`.
 Kotlin source/tests: `app/src/{main,test}/java/io/github/tecix/richtvremote`.
 Important streaming files: `RemoteViewModel.kt`, `media/StreamingController.kt`,
 `MediaStreaming.kt`, `DlnaReceiverSession.kt`, `MediaShareService.kt`, `DlnaController.kt`,
@@ -98,7 +98,7 @@ Gradle cache and Git metadata writes require sandbox escalation in this environm
 
 ## Companion receiver
 
-Companion checkout: `../tv-mods/tinytv-receiver`, previously installed **1.13 / code 14**.
+Companion checkout: `../../tv/tinytv-receiver`, previously installed **1.13 / code 14**.
 `receiver-media.patch` records already-applied optional media changes. Do not blindly reapply.
 The authenticated TLS extension uses fields 9000/9001; HA uses a DUMP-protected broadcast.
 Standard pairing, AppLink fields, TLS identity and ordinary packets are unchanged.
