@@ -14,6 +14,7 @@ import io.github.tecix.richtvremote.data.Route
 import io.github.tecix.richtvremote.data.SavedTv
 import io.github.tecix.richtvremote.data.Settings
 import io.github.tecix.richtvremote.direct.DeviceInfo
+import io.github.tecix.richtvremote.ha.HaConfig
 import io.github.tecix.richtvremote.ui.screens.RemoteActions
 import io.github.tecix.richtvremote.ui.screens.RemoteScreen
 import io.github.tecix.richtvremote.ui.theme.RichTvRemoteTheme
@@ -81,5 +82,30 @@ class RemoteLayoutTest {
         compose.onNodeWithContentDescription("Direct mode. Switch to Home Assistant").performClick()
         compose.onNodeWithContentDescription("Home Assistant mode. Switch to Direct").assertExists().performClick()
         compose.runOnIdle { assertEquals(Route.DIRECT, route.value) }
+    }
+
+    @Test fun directPowerFallsBackToIrWhenTheTvIsUnreachable() {
+        val keys = mutableListOf<TvKey>()
+        var ir = 0
+        val ha = mutableStateOf(HaConfig("http://ha.local:8123", "token", "remote.tv", irPowerEntityId = "script.tv_ir_power"))
+        val tv = SavedTv("Living room", "192.168.1.50")
+        val actions = RemoteActions(
+            press = { keys += it }, longPress = {}, launchApp = {}, setRoute = {},
+            openDevices = {}, openSettings = {}, openKeyboard = {}, pair = {}, retry = {},
+            runMacro = {}, saveMacro = {}, deleteMacro = {}, refreshTile = {}, irPower = { ir++ },
+        )
+        compose.setContent {
+            RichTvRemoteTheme {
+                RemoteScreen(Settings(route = Route.DIRECT, tvs = listOf(tv), selectedHost = tv.host, ha = ha.value),
+                    DirectState.Offline(tv, "timeout"), HaState.Ready("TV"), TvStatus(), HaTile(), false,
+                    SnackbarHostState(), actions)
+            }
+        }
+        compose.onNodeWithContentDescription("IR Power").performClick()
+        compose.runOnIdle { assertEquals(1, ir); assertEquals(emptyList<TvKey>(), keys) }
+
+        // Without an IR entity there is nothing to fall back to.
+        ha.value = ha.value.copy(irPowerEntityId = "")
+        compose.onNodeWithContentDescription("Power").assertIsNotEnabled()
     }
 }

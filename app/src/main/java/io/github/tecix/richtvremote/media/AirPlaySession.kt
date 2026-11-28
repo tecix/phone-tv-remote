@@ -93,7 +93,8 @@ internal object AirPlaySession {
         poller?.cancel()
         _nowPlaying.value = AirPlayNowPlaying(receiver, title, AirPlayStatus(AirPlayStatus.State.LOADING, 0, 0))
         try {
-            c.play(url, captions = captions.map { it.url }, userAgent = headers["User-Agent"], referer = headers["Referer"])
+            c.play(url, captions = captions.map { it.url }, userAgent = headers["User-Agent"], referer = headers["Referer"],
+                origin = headers["Origin"])
         } catch (e: Exception) {
             _nowPlaying.value = null
             throw e
@@ -197,6 +198,12 @@ internal object AirPlaySession {
         requireHttp(url)
         val subtitle = ServedSubtitle(Uri.parse(url).lastPathSegment ?: url, url, null, null)
         addSubtitle(subtitle)
+    }
+
+    /** A subtitle link that came with a shared video: kept for that video's Play, never sent to the current one. */
+    fun addPendingSubtitleUrl(url: String) {
+        requireHttp(url)
+        _pendingCaptions.value += ServedSubtitle(Uri.parse(url).lastPathSegment ?: url, url, null, null)
     }
 
     /** A subtitle file from this phone, served over Wi-Fi to the TV. */

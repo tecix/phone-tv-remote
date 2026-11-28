@@ -50,7 +50,7 @@ class AirPlayClientTest {
         FakeReceiver(emptyMap()).use { tv ->
             val c = AirPlayClient(tv.receiver)
             c.play("https://cdn.example/hls/playlist.jpg", 95.0, listOf("http://192.168.2.3:4000/abc/movie.vi.srt"),
-                referer = "https://site.example/watch")
+                referer = "https://site.example/watch", origin = "https://site.example")
             c.setPlaying(false)
             c.seek(1_812_500)
             c.loadCaptions(listOf("https://cdn.example/en.vtt"))
@@ -59,7 +59,8 @@ class AirPlayClientTest {
             c.stop()
             assertEquals(listOf(
                 "POST /play\nContent-Location: https://cdn.example/hls/playlist.jpg\nStart-Position: 95.000\n" +
-                    "Caption-Location: http://192.168.2.3:4000/abc/movie.vi.srt\nReferer: https://site.example/watch\n",
+                    "Caption-Location: http://192.168.2.3:4000/abc/movie.vi.srt\nReferer: https://site.example/watch\n" +
+                    "Origin: https://site.example\n",
                 "POST /rate?value=0.000000\n", "POST /scrub?position=1812.500\n",
                 "POST /load-captions\nCaption-Location: https://cdn.example/en.vtt\n",
                 "POST /select-captions?index=-1\n", "POST /add-captions-offset?value=-500000\n", "POST /stop\n"), tv.requests)

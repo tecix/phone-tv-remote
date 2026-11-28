@@ -37,7 +37,7 @@ data class AirPlayStatus(
 
 /**
  * AirPlay v1 video sender over plain HTTP, as Web Video Caster and ExoAirPlayer use it: /play with
- * text/parameters (Content-Location, Start-Position, Caption-Location, User-Agent, Referer), /rate,
+ * text/parameters (Content-Location, Start-Position, Caption-Location, User-Agent, Referer, Origin), /rate,
  * /scrub, /stop, /playback-info, plus the ExoAirPlayer subtitle extensions and TinyTV's
  * /tinytv/status and /select-captions.
  */
@@ -46,7 +46,7 @@ class AirPlayClient(val receiver: AirPlayReceiver) {
     private val base = "http://${hostLiteral(receiver.host)}:${receiver.port}"
 
     suspend fun play(url: String, startSeconds: Double = 0.0, captions: List<String> = emptyList(),
-                     userAgent: String? = null, referer: String? = null) {
+                     userAgent: String? = null, referer: String? = null, origin: String? = null) {
         requireWebUrl(url)
         val body = buildString {
             append("Content-Location: ").append(url).append('\n')
@@ -54,6 +54,8 @@ class AirPlayClient(val receiver: AirPlayReceiver) {
             captions.forEach { requireWebUrl(it); append("Caption-Location: ").append(it).append('\n') }
             userAgent?.let { requireHeaderValue(it); append("User-Agent: ").append(it).append('\n') }
             referer?.let { requireWebUrl(it); append("Referer: ").append(it).append('\n') }
+            // TinyTV Receiver 2.3+ sends it with playlist, segment and subtitle requests (CORS-gated CDNs).
+            origin?.let { requireWebUrl(it); append("Origin: ").append(it).append('\n') }
         }
         // The receiver may check the stream (and remux it) before answering.
         request("POST", "/play", body, readTimeout = 25_000)

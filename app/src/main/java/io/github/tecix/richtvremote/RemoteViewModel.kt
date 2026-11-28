@@ -299,9 +299,17 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         dismissShare()
         _shareMessage.value = ""
         _sharedChoices.value = files
-        _incomingShare.value = files.first()
-        if (files.first().mime.startsWith("image/")) _mediaDestination.value = MediaDestination.DLNA
-        autoPlayReplacement = replacing
+        val first = files.first()
+        _incomingShare.value = first
+        if (first.mime.startsWith("image/")) _mediaDestination.value = MediaDestination.DLNA
+        // The browser extension sends Play on TV with the page's headers and a subtitle: only AirPlay carries
+        // them, and the user already pressed Play there, so it plays as soon as a receiver is known.
+        val extensionPlay = first.autoPlay && !first.isFile && !first.mime.startsWith("image/")
+        if (extensionPlay) {
+            _mediaDestination.value = MediaDestination.AIRPLAY
+            first.subtitles.forEach { runCatching { AirPlaySession.addPendingSubtitleUrl(it) } }
+        }
+        autoPlayReplacement = replacing || extensionPlay
         streaming.bindPending(shareJob, ::dismissShare)
         if (replacing) {
             stopFileSharing()
@@ -451,6 +459,7 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     private var foreground = false
     private var recognizingSpeech = false
     private var lastHaError = 0L
+    private var lastIrPower = 0L
 
     // Set when the user picks a TV, so an unpaired one goes straight to pairing.
     private var pairWhenNeeded = false
@@ -564,9 +573,33 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
 
     fun press(key: TvKey) = withBackend { it.press(key) }
 
+    /**
+     * IR power through Home Assistant: the Power key of the HA route, and of the Direct route while
+     * Direct can't connect (a TV that is off answers neither the remote service nor ADB).
+     */
     fun irPower() {
-        if (settings.value?.route != Route.HOME_ASSISTANT) return
-        withBackend { (it as HomeAssistantRemote).irPower() }
+        val direct = settings.value?.route != Route.HOME_ASSISTANT
+        if (direct && remote?.connected == true) return press(TvKey.POWER)
+        val ha = haRemote ?: return run { messages.trySend("Home Assistant isn't set up") }
+        // IR power is a toggle: a double tap would switch the TV straight back.
+        val now = System.currentTimeMillis()
+        if (now - lastIrPower < 2_000) return
+        lastIrPower = now
+        try {
+            ha.irPower()
+        } catch (e: Exception) {
+            messages.trySend(e.message ?: "IR power failed")
+            return
+        }
+        if (direct) {
+            messages.trySend("TV not connected: sent IR Power via Home Assistant")
+            // Restart the reconnect backoff so the remote comes back soon after the TV boots.
+            viewModelScope.launch {
+                delay(5_000)
+                val d = _direct.value
+                if (remote?.connected != true && (d is DirectState.Offline || d is DirectState.Connecting)) retryDirect()
+            }
+        }
     }
 
     fun longPress(key: TvKey) = withBackend { it.longPress(key) }

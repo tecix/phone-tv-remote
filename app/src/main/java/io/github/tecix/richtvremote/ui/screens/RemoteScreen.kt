@@ -483,8 +483,10 @@ private fun NowPlaying(status: TvStatus, actions: RemoteActions, enabled: Boolea
 
 @Composable
 private fun TopKeys(actions: RemoteActions, enabled: Boolean, settings: Settings) {
-    val useIrPower = settings.route == Route.HOME_ASSISTANT
     val irPowerConfigured = settings.ha.irPowerEntityId.isNotBlank()
+    // Direct can't reach a TV that is off: Power then goes out as IR through Home Assistant.
+    val irFallback = settings.route != Route.HOME_ASSISTANT && !enabled && settings.ha.isComplete && irPowerConfigured
+    val useIrPower = settings.route == Route.HOME_ASSISTANT || irFallback
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -499,7 +501,7 @@ private fun TopKeys(actions: RemoteActions, enabled: Boolean, settings: Settings
             } else {
                 { actions.press(TvKey.POWER) }
             },
-            enabled = enabled || (useIrPower && !irPowerConfigured),
+            enabled = enabled || irFallback || (useIrPower && !irPowerConfigured),
             shapes = IconButtonDefaults.shapes(power, power),
             colors = IconButtonDefaults.filledIconButtonColors(
                 containerColor = MaterialTheme.colorScheme.errorContainer,

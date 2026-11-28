@@ -5,9 +5,14 @@ import android.content.ContentResolver
 import android.net.Uri
 import android.provider.OpenableColumns
 
-/** Incoming shares remain inert until the user chooses Play on TV. */
-/** [headers]: Referer/User-Agent the sending app needed for this link (only for web links). */
-data class SharedMedia(val uri: Uri, val mime: String, val title: String, val headers: Map<String, String> = emptyMap()) {
+/**
+ * Incoming shares remain inert until the user chooses Play on TV, except [autoPlay] links: the sender
+ * (the MAX Video Detector browser extension) already had the user press Play on TV.
+ * [headers]: Referer/Origin/User-Agent the sending app needed for this link (only for web links).
+ * [subtitles]: subtitle links to load with the video over AirPlay.
+ */
+data class SharedMedia(val uri: Uri, val mime: String, val title: String, val headers: Map<String, String> = emptyMap(),
+                       val subtitles: List<String> = emptyList(), val autoPlay: Boolean = false) {
     val isFile get() = uri.scheme in listOf("content", "file")
     companion object {
         @Suppress("DEPRECATION")
@@ -55,18 +60,33 @@ data class SharedMedia(val uri: Uri, val mime: String, val title: String, val he
             val guessed = resolveMediaMime(intent.type, uri.lastPathSegment.orEmpty())
             val mime = if (guessed?.startsWith("image/") == true && intent.type?.startsWith("image/") != true) "video/*" else guessed
             val title = intent.getStringExtra(Intent.EXTRA_TITLE) ?: intent.getStringExtra("title")?.takeIf { it.isNotBlank() }
-            return SharedMedia(uri, mime ?: "video/*", title ?: uri.host.orEmpty(), linkHeaders(intent))
+            val subtitles = runCatching { intent.getStringExtra(EXTRA_SUBTITLE) }.getOrNull()?.trim()
+                ?.takeIf { it.isNotEmpty() && runCatching { requireHttpMedia(Uri.parse(it)) }.isSuccess }
+            return SharedMedia(uri, mime ?: "video/*", title?.take(200) ?: uri.host.orEmpty(), linkHeaders(intent),
+                listOfNotNull(subtitles), runCatching { intent.getBooleanExtra(EXTRA_AUTOPLAY, false) }.getOrDefault(false))
         }
+
+        // String/boolean extras, so a browser can pass them in an intent: link
+        // (intent://host/path#Intent;scheme=https;type=video/*;S.<name>=…;B.<name>=true;end).
+        const val EXTRA_SUBTITLE = "io.github.tecix.richtvremote.SUBTITLE"
+        const val EXTRA_REFERER = "io.github.tecix.richtvremote.REFERER"
+        const val EXTRA_ORIGIN = "io.github.tecix.richtvremote.ORIGIN"
+        const val EXTRA_USER_AGENT = "io.github.tecix.richtvremote.USER_AGENT"
+        const val EXTRA_AUTOPLAY = "io.github.tecix.richtvremote.AUTOPLAY"
     }
 }
 
 /**
  * Request headers video apps attach to "Open with" links: MX Player's "headers" string array
- * (name, value, …) or a Bundle under Browser.EXTRA_HEADERS / the media HTTP_HEADERS extra.
- * Only Referer and User-Agent are kept; AirPlay passes them on to the TV.
+ * (name, value, …), a Bundle under Browser.EXTRA_HEADERS / the media HTTP_HEADERS extra, or the
+ * SharedMedia.EXTRA_* strings. Only Referer, Origin and User-Agent are kept; AirPlay passes them on to the TV.
  */
 internal fun linkHeaders(intent: Intent): Map<String, String> {
     val raw = linkedMapOf<String, String>()
+    for ((key, name) in listOf(SharedMedia.EXTRA_REFERER to "Referer", SharedMedia.EXTRA_ORIGIN to "Origin",
+        SharedMedia.EXTRA_USER_AGENT to "User-Agent")) {
+        runCatching { intent.getStringExtra(key) }.getOrNull()?.let { raw[name] = it }
+    }
     runCatching { intent.getStringArrayExtra("headers") }.getOrNull()?.toList()?.chunked(2)?.forEach {
         if (it.size == 2) raw[it[0]] = it[1]
     }
@@ -77,9 +97,18 @@ internal fun linkHeaders(intent: Intent): Map<String, String> {
     }
     val out = linkedMapOf<String, String>()
     raw.forEach { (k, v) ->
-        val name = when { k.equals("Referer", true) -> "Referer"; k.equals("User-Agent", true) -> "User-Agent"; else -> null }
-        if (name != null && v.isNotBlank() && v.length < 1024 && v.none { it.isISOControl() } &&
-            (name != "Referer" || Regex("(?i)https?://\\S+").matches(v))) out[name] = v.trim()
+        val name = when {
+            k.equals("Referer", true) -> "Referer"; k.equals("Origin", true) -> "Origin"
+            k.equals("User-Agent", true) -> "User-Agent"; else -> null
+        }
+        val value = v.trim()
+        val valid = when (name) {
+            "Referer" -> Regex("(?i)https?://\\S+").matches(value)
+            "Origin" -> Regex("(?i)https?://[^/?#\\s]+").matches(value) // an origin has no path
+            else -> true
+        }
+        if (name != null && value.isNotEmpty() && value.length < 1024 && value.none { it.isISOControl() } && valid)
+            out[name] = value
     }
     return out
 }

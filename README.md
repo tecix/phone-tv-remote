@@ -24,7 +24,7 @@ A phone remote for Google TV / Android TV, built with Kotlin, Jetpack Compose an
 | Quick launch | YouTube, Web Video Caster, AirReceiver, VLC |
 | File streaming | Arrow-shaped File button opens the file picker; share/Open with accepts media containers, audio and photos, including generic file-manager MIME types and multiple files with a file choice |
 | AirPlay | Default Play on TV destination for phone files and http(s)/HLS/DASH links (also via Open with); AirPlay card with seek, play/pause, ±10 s, stop and subtitles (track, delay, .srt/.vtt from the phone or a link) |
-| IR Power (Home Assistant) | Runs your IR power script or button; set its entity in Settings → Home Assistant |
+| IR Power (Home Assistant) | Runs your IR power script or button; set its entity in Settings → Home Assistant. In Direct mode, Power switches to IR Power while the TV can't be reached (for example when it is off) |
 | Phone | Volume keys control the TV, haptics, dynamic colour, light/dark |
 
 ## Screenshots
